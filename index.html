@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PGP Encrypted Excel Exchange System - Company A ↔ Company B</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .companies-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .company-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .company-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .company-header {
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .company-a .company-header { border-bottom-color: #4299e1; color: #4299e1; }
+        .company-b .company-header { border-bottom-color: #48bb78; color: #48bb78; }
+
+        .badge {
+            font-size: 0.5em;
+            background: #e2e8f0;
+            color: #4a5568;
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 10px;
+        }
+
+        .section-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2d3748;
+            font-size: 1.1em;
+        }
+
+        textarea, input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+
+        button {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 10px;
+            margin-right: 10px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: #e53e3e;
+        }
+
+        .btn-success {
+            background: #48bb78;
+        }
+
+        .btn-warning {
+            background: #ed8936;
+        }
+
+        .log-area {
+            background: #1a202c;
+            color: #68d391;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            border-left: 3px solid #68d391;
+            padding-left: 10px;
+        }
+
+        .log-error {
+            color: #fc8181;
+            border-left-color: #fc8181;
+        }
+
+        .log-success {
+            color: #68d391;
+            border-left-color: #68d391;
+        }
+
+        .log-info {
+            color: #63b3ed;
+            border-left-color: #63b3ed;
+        }
+
+        .excel-preview {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th, td {
+            border: 1px solid #e2e8f0;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background: #edf2f7;
+            font-weight: bold;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .status-active { background: #c6f6d5; color: #22543d; }
+        .status-pending { background: #feebc8; color: #7b341e; }
+        .status-processed { background: #bee3f8; color: #2c5282; }
+
+        .fingerprint {
+            font-family: monospace;
+            font-size: 10px;
+            color: #718096;
+            margin-top: 5px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .processing {
+            animation: pulse 1s ease-in-out infinite;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/openpgp@5.11.0/dist/openpgp.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 PGP-Encrypted Excel Exchange System</h1>
+        
+        <div class="companies-grid">
+            <!-- Company A -->
+            <div class="company-card company-a">
+                <div class="company-header">
+                    🏢 Company A
+                    <span class="badge">Sender & Receiver</span>
+                </div>
+                
+                <div class="section">
+                    <div class="section-title">🔑 PGP Keys</div>
+                    <button onclick="generateKeys('A')" class="btn-warning">Generate New Keys for Company A</button>
+                    <button onclick="clearKeys('A')">Clear Keys</button>
+                    <div style="margin-top: 10px;">
+                        <textarea id="companyA-private" placeholder="Company A Private Key (keep secret!)"></textarea>
+                        <textarea id="companyA-public" placeholder="Company A Public Key (share with Company B)"></textarea>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">🤝 Partner's Public Key (Company B)</div>
+                    <textarea id="companyB-public-partner" placeholder="Paste Company B's Public Key here"></textarea>
+                    <div class="fingerprint" id="companyB-fingerprint"></div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">📊 Customer Data (Sample)</div>
+                    <button onclick="loadSampleData()">Load Sample Data</button>
+                    <div class="excel-preview" id="companyA-excel-preview"></div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">📤 Send to Company B</div>
+                    <button onclick="encryptAndSend()" id="sendToBBtn" class="btn-success">🔒 Encrypt & Send to Company B</button>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">📥 Receive from Company B</div>
+                    <button onclick="simulateReceiveFromB()" id="receiveFromBBtn">📩 Simulate Receive from Company B</button>
+                    <input type="file" id="encryptedFileFromB" accept=".pgp,.asc" style="margin-top: 10px;" onchange="handleEncryptedFileUpload(event)">
+                </div>
+            </div>
+
+            <!-- Company B -->
+            <div class="company-card company-b">
+                <div class="company-header">
+                    🏢 Company B
+                    <span class="badge">Receiver & Processor</span>
+                </div>
+                
+                <div class="section">
+                    <div class="section-title">🔑 PGP Keys</div>
+                    <button onclick="generateKeys('B')" class="btn-warning">Generate New Keys for Company B</button>
+                    <button onclick="clearKeys('B')">Clear Keys</button>
+                    <div style="margin-top: 10px;">
+                        <textarea id="companyB-private" placeholder="Company B Private Key (keep secret!)"></textarea>
+                        <textarea id="companyB-public" placeholder="Company B Public Key (share with Company A)"></textarea>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">🤝 Partner's Public Key (Company A)</div>
+                    <textarea id="companyA-public-partner" placeholder="Paste Company A's Public Key here"></textarea>
+                    <div class="fingerprint" id="companyA-fingerprint"></div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">📥 Received Data (Will be processed)</div>
+                    <div id="companyB-received-status">No data received yet</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Communication Log -->
+        <div class="log-area" id="logArea">
+            <div class="log-entry log-info">🟢 System ready. Click 'Generate New Keys' for both companies to start.</div>
+            <div class="log-entry log-info">💡 Tip: Generate keys for Company A and Company B, then share public keys with each other.</div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let companyAData = null;
+        let pendingEncryptedData = null;
+
+        // Helper: Add log entry
+        function addLog(message, type = 'info') {
+            const logArea = document.getElementById('logArea');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logArea.appendChild(logEntry);
+            logEntry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // Generate keys for a company
+        async function generateKeys(company) {
+            try {
+                addLog(`🔐 Generating Curve25519 keys for Company ${company}...`, 'info');
+                
+                const { privateKey, publicKey } = await openpgp.generateKey({
+                    type: 'ecc',
+                    curve: 'curve25519',
+                    userIDs: [{ name: `Company ${company}`, email: `${company.toLowerCase()}@example.com` }],
+                    passphrase: `Company${company}@SecurePass2024`,
+                    format: 'armored'
+                });
+                
+                if (company === 'A') {
+                    document.getElementById('companyA-private').value = privateKey;
+                    document.getElementById('companyA-public').value = publicKey;
+                    const pubKey = await openpgp.readKey({ armoredKey: publicKey });
+                    addLog(`✅ Company A keys generated. Fingerprint: ${pubKey.getFingerprint()}`, 'success');
+                } else {
+                    document.getElementById('companyB-private').value = privateKey;
+                    document.getElementById('companyB-public').value = publicKey;
+                    const pubKey = await openpgp.readKey({ armoredKey: publicKey });
+                    addLog(`✅ Company B keys generated. Fingerprint: ${pubKey.getFingerprint()}`, 'success');
+                }
+            } catch (error) {
+                addLog(`❌ Key generation failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Clear keys
+        function clearKeys(company) {
+            if (company === 'A') {
+                document.getElementById('companyA-private').value = '';
+                document.getElementById('companyA-public').value = '';
+                document.getElementById('companyB-public-partner').value = '';
+                addLog(`🗑️ Cleared Company A keys`, 'info');
+            } else {
+                document.getElementById('companyB-private').value = '';
+                document.getElementById('companyB-public').value = '';
+                document.getElementById('companyA-public-partner').value = '';
+                addLog(`🗑️ Cleared Company B keys`, 'info');
+            }
+        }
+
+        // Validate fingerprint
+        async function validateFingerprint(keyArmored, elementId) {
+            try {
+                const key = await openpgp.readKey({ armoredKey: keyArmored });
+                const fp = key.getFingerprint();
+                document.getElementById(elementId).textContent = `🔍 Fingerprint: ${fp}`;
+                return true;
+            } catch (error) {
+                document.getElementById(elementId).textContent = '❌ Invalid key format';
+                return false;
+            }
+        }
+
+        // Monitor key inputs
+        document.getElementById('companyB-public-partner').addEventListener('input', async (e) => {
+            if (e.target.value.trim()) {
+                await validateFingerprint(e.target.value, 'companyB-fingerprint');
+            }
+        });
+
+        document.getElementById('companyA-public-partner').addEventListener('input', async (e) => {
+            if (e.target.value.trim()) {
+                await validateFingerprint(e.target.value, 'companyA-fingerprint');
+            }
+        });
+
+        // Load sample data
+        function loadSampleData() {
+            companyAData = [
+                { CustomerID: 'CUST001', FirstName: 'John', LastName: 'Smith', Email: 'john.smith@example.com', Phone: '+1234567890', Status: 'Active', UpdatedBy: 'CompanyA', UpdatedAt: new Date().toISOString() },
+                { CustomerID: 'CUST002', FirstName: 'Emma', LastName: 'Johnson', Email: 'emma.j@example.com', Phone: '+1234567891', Status: 'Active', UpdatedBy: 'CompanyA', UpdatedAt: new Date().toISOString() },
+                { CustomerID: 'CUST003', FirstName: 'Michael', LastName: 'Brown', Email: 'michael.brown@example.com', Phone: '+1234567892', Status: 'Pending', UpdatedBy: 'CompanyA', UpdatedAt: new Date().toISOString() }
+            ];
+            displayExcelPreview(companyAData, 'companyA-excel-preview');
+            addLog(`📊 Loaded ${companyAData.length} sample customer records`, 'success');
+        }
+
+        // Display Excel preview
+        function displayExcelPreview(data, elementId) {
+            if (!data || data.length === 0) {
+                document.getElementById(elementId).innerHTML = '<p>No data loaded</p>';
+                return;
+            }
+            
+            let html = '<table><thead><tr>';
+            Object.keys(data[0]).forEach(key => {
+                html += `<th>${key}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            data.forEach(row => {
+                html += '<tr>';
+                Object.values(row).forEach(value => {
+                    let statusClass = '';
+                    if (value === 'Active') statusClass = 'status-active';
+                    if (value === 'Pending') statusClass = 'status-pending';
+                    if (value === 'Processed by B') statusClass = 'status-processed';
+                    html += `<td><span class="status ${statusClass}">${value}</span></td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            document.getElementById(elementId).innerHTML = html;
+        }
+
+        // Encrypt and send to Company B
+        async function encryptAndSend() {
+            try {
+                if (!companyAData) {
+                    addLog('❌ No data to send. Please load sample data first.', 'error');
+                    return;
+                }
+                
+                const partnerPublicKey = document.getElementById('companyB-public-partner').value;
+                if (!partnerPublicKey) {
+                    addLog('❌ Please paste Company B\'s public key in Company A\'s partner key section', 'error');
+                    return;
+                }
+                
+                addLog('🔒 Creating Excel file from customer data...', 'info');
+                
+                // Create Excel file
+                const ws = XLSX.utils.json_to_sheet(companyAData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Customers');
+                const excelBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+                
+                addLog('🔐 Encrypting Excel file with Company B\'s public key...', 'info');
+                
+                // Encrypt
+                const publicKey = await openpgp.readKey({ armoredKey: partnerPublicKey });
+                const encrypted = await openpgp.encrypt({
+                    message: await openpgp.createMessage({ binary: new Uint8Array(excelBuffer) }),
+                    encryptionKeys: publicKey,
+                    format: 'armored'
+                });
+                
+                pendingEncryptedData = encrypted;
+                
+                addLog('✅ File encrypted successfully. Simulating send to Company B...', 'success');
+                
+                // Simulate sending to Company B
+                await simulateReceiveAtCompanyB(encrypted);
+                
+            } catch (error) {
+                addLog(`❌ Encryption failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Simulate Company B receiving and processing
+        async function simulateReceiveAtCompanyB(encryptedData) {
+            try {
+                addLog('📨 Company B received encrypted data with X-Customer-Id: COMPANY_A_001', 'info');
+                
+                const privateKeyArmored = document.getElementById('companyB-private').value;
+                if (!privateKeyArmored) {
+                    addLog('❌ Company B private key not found. Please generate keys for Company B.', 'error');
+                    return;
+                }
+                
+                addLog('🔓 Company B decrypting with private key...', 'info');
+                
+                // Decrypt
+                const privateKey = await openpgp.decryptKey({
+                    privateKey: await openpgp.readPrivateKey({ armoredKey: privateKeyArmored }),
+                    passphrase: 'CompanyB@SecurePass2024'
+                });
+                
+                const message = await openpgp.readMessage({ armoredMessage: encryptedData });
+                const { data } = await openpgp.decrypt({
+                    message: message,
+                    decryptionKeys: privateKey,
+                    format: 'binary'
+                });
+                
+                // Parse Excel
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const receivedData = XLSX.utils.sheet_to_json(worksheet);
+                
+                addLog(`📊 Company B received ${receivedData.length} customer records`, 'success');
+                
+                // Process data - update status
+                addLog('🔄 Company B updating customer records...', 'info');
+                const processedData = receivedData.map(row => ({
+                    ...row,
+                    Status: 'Processed by B',
+                    UpdatedBy: 'CompanyB',
+                    UpdatedAt: new Date().toISOString()
+                }));
+                
+                document.getElementById('companyB-received-status').innerHTML = `
+                    <div class="excel-preview">
+                        ${displayExcelPreviewInline(processedData)}
+                    </div>
+                `;
+                
+                addLog(`✅ Company B processed ${processedData.length} records`, 'success');
+                
+                // Re-encrypt with Company A's public key
+                const partnerAPublicKey = document.getElementById('companyA-public-partner').value;
+                if (!partnerAPublicKey) {
+                    addLog('❌ Company A public key not found in Company B\'s partner key section', 'error');
+                    return;
+                }
+                
+                addLog('🔒 Company B re-encrypting with Company A\'s public key...', 'info');
+                
+                // Create new Excel with processed data
+                const newWs = XLSX.utils.json_to_sheet(processedData);
+                const newWb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(newWb, newWs, 'Customers');
+                const newExcelBuffer = XLSX.write(newWb, { type: 'array', bookType: 'xlsx' });
+                
+                const aPublicKey = await openpgp.readKey({ armoredKey: partnerAPublicKey });
+                const encryptedResponse = await openpgp.encrypt({
+                    message: await openpgp.createMessage({ binary: new Uint8Array(newExcelBuffer) }),
+                    encryptionKeys: aPublicKey,
+                    format: 'armored'
+                });
+                
+                addLog('📤 Company B sending response back to Company A with X-Customer-Id: COMPANY_B_RESPONSE_001', 'info');
+                
+                // Simulate sending back to Company A
+                await simulateReceiveAtCompanyA(encryptedResponse, processedData);
+                
+            } catch (error) {
+                addLog(`❌ Company B processing failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Helper to display inline Excel preview
+        function displayExcelPreviewInline(data) {
+            if (!data || data.length === 0) return '<p>No data</p>';
+            
+            let html = '<table style="font-size: 11px;"><thead><tr>';
+            Object.keys(data[0]).forEach(key => {
+                html += `<th>${key}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            data.forEach(row => {
+                html += '<tr>';
+                Object.values(row).forEach(value => {
+                    let statusClass = '';
+                    if (value === 'Processed by B') statusClass = 'status-processed';
+                    html += `<td><span class="status ${statusClass}">${value}</span></td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            return html;
+        }
+
+        // Simulate Company A receiving response
+        async function simulateReceiveAtCompanyA(encryptedData, processedData) {
+            try {
+                addLog('📨 Company A received response from Company B', 'info');
+                
+                const privateKeyArmored = document.getElementById('companyA-private').value;
+                if (!privateKeyArmored) {
+                    addLog('❌ Company A private key not found', 'error');
+                    return;
+                }
+                
+                addLog('🔓 Company A decrypting response with private key...', 'info');
+                
+                // Decrypt
+                const privateKey = await openpgp.decryptKey({
+                    privateKey: await openpgp.readPrivateKey({ armoredKey: privateKeyArmored }),
+                    passphrase: 'CompanyA@SecurePass2024'
+                });
+                
+                const message = await openpgp.readMessage({ armoredMessage: encryptedData });
+                const { data } = await openpgp.decrypt({
+                    message: message,
+                    decryptionKeys: privateKey,
+                    format: 'binary'
+                });
+                
+                // Parse Excel
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const returnedData = XLSX.utils.sheet_to_json(worksheet);
+                
+                addLog(`✅ Company A received ${returnedData.length} processed customer records`, 'success');
+                
+                // Update display with returned data
+                displayExcelPreview(returnedData, 'companyA-excel-preview');
+                
+                // Create download link
+                const blob = new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'returned-data.xlsx';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                addLog('💾 Decrypted file saved as returned-data.xlsx', 'success');
+                addLog('✨ Exchange completed successfully!', 'success');
+                
+                // Log all rows
+                addLog('📋 Final Customer Data:', 'info');
+                returnedData.forEach((row, idx) => {
+                    addLog(`  ${idx + 1}. ${row.FirstName} ${row.LastName} - Status: ${row.Status} - Updated By: ${row.UpdatedBy}`, 'info');
+                });
+                
+            } catch (error) {
+                addLog(`❌ Company A decryption failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Manual receive simulation
+        async function simulateReceiveFromB() {
+            if (!pendingEncryptedData) {
+                addLog('❌ No encrypted data available. Please send data to Company B first.', 'error');
+                return;
+            }
+            
+            await simulateReceiveAtCompanyB(pendingEncryptedData);
+        }
+
+        // Handle encrypted file upload
+        async function handleEncryptedFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const encryptedData = e.target.result;
+                addLog('📁 Encrypted file loaded, processing...', 'info');
+                await simulateReceiveAtCompanyB(encryptedData);
+            };
+            reader.readAsText(file);
+        }
+
+        // Load sample data on page load
+        window.addEventListener('load', () => {
+            loadSampleData();
+            addLog('🎉 System ready! Generate keys for both companies to begin secure exchange.', 'success');
+        });
+    </script>
+</body>
+</html>
